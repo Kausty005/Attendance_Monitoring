@@ -3,7 +3,6 @@
 AttendAI is a production-style AI classroom attendance platform built to identify up to ~100 students from a single 5–10 second mobile video capture, combining multi-frame computer vision, encrypted ArcFace biometrics, FAISS similarity search, ByteTrack tracking, and seating-aware verification.
 
 ---
-
 ## Architecture
 
 - **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS + Framer Motion + Recharts + TanStack Query + React Router.
@@ -82,3 +81,5 @@ npm run dev
 cd backend
 pytest -v
 ```
+
+END
