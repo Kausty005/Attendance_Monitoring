@@ -50,6 +50,10 @@ def create_challenge(
 ) -> ChallengeResponse:
     settings = get_settings()
     if payload.mode == "passive":
+        if settings.REQUIRE_ACTIVE_LIVENESS:
+            raise BadRequestError(
+                "Active liveness challenge is required by security policy."
+            )
         challenge_type = "passive"
     else:
         challenge_type = secrets.choice(ACTIVE_CHALLENGES)
@@ -211,7 +215,7 @@ def verify_student_1to1(
     if not student.consent_obtained:
         raise BadRequestError("Student biometric consent has not been recorded.")
 
-    # Validate & consume liveness challenge token if provided
+    # Validate & consume liveness challenge token if provided (or required by policy)
     challenge_type = "passive"
     if challenge_id:
         chal = db.get(LivenessChallenge, challenge_id)
@@ -229,10 +233,19 @@ def verify_student_1to1(
         chal.used = True
         challenge_type = chal.challenge_type
         db.flush()
+    elif settings.REQUIRE_LIVENESS_CHALLENGE_TOKEN:
+        raise BadRequestError(
+            "A single-use liveness challenge_id from /api/v1/verify/challenge is required."
+        )
     elif challenge_type_override:
         if challenge_type_override not in VALID_CHALLENGES:
             raise BadRequestError(f"Unsupported challenge type: {challenge_type_override}")
         challenge_type = challenge_type_override
+
+    if settings.REQUIRE_ACTIVE_LIVENESS and challenge_type == "passive":
+        raise BadRequestError(
+            "Active liveness challenge is required by security policy."
+        )
 
     # Decrypt ONLY the claimed student's reference embeddings (strict 1:1)
     emb_rows = (

@@ -21,3 +21,4 @@ faiss-cpu==1.9.0.post1
 Pillow==11.1.0
 pytest==8.3.4
 httpx==0.28.1
+scikit-learn==1.6.1

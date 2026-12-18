@@ -52,7 +52,6 @@ export function VerifyCheckInPage() {
   const [selectedClassId, setSelectedClassId] = useState('')
   const [selectedStudentId, setSelectedStudentId] = useState('')
   const [rollNumberInput, setRollNumberInput] = useState('')
-  const [livenessMode, setLivenessMode] = useState<'active' | 'passive'>('active')
 
   const [cameraActive, setCameraActive] = useState(false)
   const [capturing, setCapturing] = useState(false)
@@ -61,6 +60,7 @@ export function VerifyCheckInPage() {
 
   const [activeChallenge, setActiveChallenge] =
     useState<LivenessChallengeResponse | null>(null)
+  const [challengeConsumed, setChallengeConsumed] = useState(false)
   const [result, setResult] = useState<Verify1To1Response | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -152,10 +152,11 @@ export function VerifyCheckInPage() {
       body: {
         student_id: effectiveStudentId || null,
         class_id: effectiveClassId || null,
-        mode: livenessMode,
+        mode: 'active',
       },
     })
     setActiveChallenge(chal)
+    setChallengeConsumed(false)
     return chal
   }
 
@@ -237,6 +238,7 @@ export function VerifyCheckInPage() {
         isFormData: true,
       })
 
+      setChallengeConsumed(true)
       setResult(res)
       setCaptureProgress(100)
       queryClient.invalidateQueries({ queryKey: ['verify-metrics'] })
@@ -268,15 +270,10 @@ export function VerifyCheckInPage() {
 
     try {
       setSubmitting(true)
-      const chal = await apiRequest<LivenessChallengeResponse>('/verify/challenge', {
-        method: 'POST',
-        body: {
-          student_id: effectiveStudentId || null,
-          class_id: effectiveClassId || null,
-          mode: 'passive',
-        },
-      })
-      setActiveChallenge(chal)
+      const chal =
+        activeChallenge && !challengeConsumed
+          ? activeChallenge
+          : await requestChallenge()
 
       const formData = new FormData()
       formData.append('class_id', effectiveClassId)
@@ -299,6 +296,7 @@ export function VerifyCheckInPage() {
         body: formData,
         isFormData: true,
       })
+      setChallengeConsumed(true)
       setResult(res)
       queryClient.invalidateQueries({ queryKey: ['verify-metrics'] })
       queryClient.invalidateQueries({ queryKey: ['verify-logs'] })
@@ -418,26 +416,23 @@ export function VerifyCheckInPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6DDD1] bg-[#FAF7F2] px-3 py-2">
               <div className="flex items-center gap-2 text-xs font-medium text-[#5C5852]">
                 <Sparkles className="h-4 w-4 text-[#EA580C]" />
-                <span>Liveness Mode:</span>
+                <span>Active Liveness Enforced (Single-Use Anti-Replay Token)</span>
               </div>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  variant={livenessMode === 'active' ? 'primary' : 'secondary'}
-                  onClick={() => setLivenessMode('active')}
-                  disabled={capturing || submitting}
-                >
-                  Active Challenge
-                </Button>
-                <Button
-                  size="sm"
-                  variant={livenessMode === 'passive' ? 'primary' : 'secondary'}
-                  onClick={() => setLivenessMode('passive')}
-                  disabled={capturing || submitting}
-                >
-                  Passive Anti-Spoof
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setErrorMsg(null)
+                  requestChallenge().catch((err) =>
+                    setErrorMsg(
+                      err instanceof Error ? err.message : 'Failed to issue challenge.'
+                    )
+                  )
+                }}
+                disabled={capturing || submitting}
+              >
+                New Challenge
+              </Button>
             </div>
 
             {activeChallenge && (
@@ -450,7 +445,9 @@ export function VerifyCheckInPage() {
                   <span className="font-semibold uppercase tracking-wide text-xs">
                     Challenge: {activeChallenge.challenge_type.replace('_', ' ')}
                   </span>
-                  <Badge variant="orange">Single-Use Token</Badge>
+                  <Badge variant={challengeConsumed ? 'default' : 'orange'}>
+                    {challengeConsumed ? 'Token Consumed' : 'Single-Use Token'}
+                  </Badge>
                 </div>
                 <p className="mt-1 font-medium text-[#141413]">
                   {activeChallenge.instruction}

@@ -174,7 +174,7 @@ class Verifier1To1:
                 ProbeObservation(frame_bgr=frame, face=primary, embedding=emb)
             )
 
-        if multi_face_frames > 0 and len(observations) < self.min_frames:
+        if multi_face_frames > 0:
             return Verification1To1Result(
                 decision="REJECTED_QUALITY",
                 verified=False,

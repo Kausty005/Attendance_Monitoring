@@ -343,3 +343,99 @@ def test_verify_1to1_api_end_to_end_and_replay_protection(
     logs_res = client.get("/api/v1/verify/logs", headers=headers)
     assert logs_res.status_code == 200
     assert len(logs_res.json()) >= 1
+
+
+def test_verifier_1to1_rejects_any_multi_face_frame():
+    enrolled = [_unit_vec(21)]
+    seq = _make_live_face_sequence(n_frames=5, challenge="turn_right")
+
+    class FakeDetector:
+        def __init__(self) -> None:
+            self.call_idx = 0
+
+        def detect_faces(self, frame, **kwargs):
+            s = seq[self.call_idx]
+            self.call_idx += 1
+            face1 = DetectedFace(
+                bbox=s.bbox,
+                bbox_norm=(0.3, 0.25, 0.7, 0.8),
+                landmarks=s.landmarks,
+                det_score=0.95,
+                quality_score=0.88,
+                embedding=enrolled[0],
+                crop_bgr=s.face_crop_bgr,
+            )
+            # Inject a second significant face in 1 frame even though 4 single-face frames remain
+            if self.call_idx == 2:
+                face2 = DetectedFace(
+                    bbox=(10.0, 10.0, 80.0, 80.0),
+                    bbox_norm=(0.03, 0.03, 0.25, 0.25),
+                    landmarks=s.landmarks,
+                    det_score=0.90,
+                    quality_score=0.85,
+                    embedding=_unit_vec(99),
+                    crop_bgr=s.face_crop_bgr,
+                )
+                return [face1, face2]
+            return [face1]
+
+    class FakeRecognizer:
+        def extract_embedding(self, frame, face):
+            return face.embedding
+
+    verifier = Verifier1To1(threshold=0.45, liveness_min_score=0.50, min_frames=3)
+    res = verifier.verify_frames(
+        frames_bgr=[s.frame_bgr for s in seq],
+        enrolled_embeddings=enrolled,
+        challenge_type="turn_right",
+        detector=FakeDetector(),
+        recognizer=FakeRecognizer(),
+    )
+    assert res.verified is False
+    assert res.decision == "REJECTED_QUALITY"
+    assert "multiple faces" in (res.rejection_reason or "").lower()
+
+
+def test_verify_1to1_requires_active_challenge_token(
+    client: TestClient, teacher_token: str
+):
+    headers = {"Authorization": f"Bearer {teacher_token}"}
+    db = SessionLocal()
+    try:
+        cls = Classroom(name="CS-402 Security", academic_year="2026-27", rows=4, columns=4)
+        db.add(cls)
+        db.flush()
+        st = Student(
+            roll_number="24CS102",
+            full_name="Ananya Sharma",
+            class_id=cls.id,
+            consent_obtained=True,
+            reference_image_count=1,
+        )
+        db.add(st)
+        db.commit()
+        class_id = cls.id
+        student_id = st.id
+    finally:
+        db.close()
+
+    # Passive challenge issuance must be blocked when REQUIRE_ACTIVE_LIVENESS=True
+    passive_chal = client.post(
+        "/api/v1/verify/challenge",
+        headers=headers,
+        json={"student_id": student_id, "class_id": class_id, "mode": "passive"},
+    )
+    assert passive_chal.status_code == 400
+    assert "active liveness" in passive_chal.json()["detail"].lower()
+
+    # Direct /verify/1to1 call without challenge_id must be blocked
+    _, buf = cv2.imencode(".jpg", np.full((120, 120, 3), 180, dtype=np.uint8))
+    files = [("frames", (f"f{i}.jpg", buf.tobytes(), "image/jpeg")) for i in range(3)]
+    missing_token_res = client.post(
+        "/api/v1/verify/1to1",
+        headers=headers,
+        data={"class_id": class_id, "student_id": student_id},
+        files=files,
+    )
+    assert missing_token_res.status_code == 400
+    assert "challenge_id" in missing_token_res.json()["detail"].lower()

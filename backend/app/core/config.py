@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     MIN_FACE_QUALITY_1TO1: float = 0.42
     ENFORCE_SINGLE_FACE_1TO1: bool = True
     CHALLENGE_TTL_SECONDS: int = 120
+    REQUIRE_LIVENESS_CHALLENGE_TOKEN: bool = True
+    REQUIRE_ACTIVE_LIVENESS: bool = True
 
     SEED_ADMIN_EMAIL: str = "admin@attendai.edu"
     SEED_ADMIN_PASSWORD: str = "Admin@12345"
