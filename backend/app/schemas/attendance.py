@@ -46,6 +46,9 @@ class AttendanceRecordOut(BaseModel):
     seat_observed: Optional[str] = None
     seat_consistent: Optional[bool] = None
     duplicate_warning: bool = False
+    liveness_passed: Optional[bool] = None
+    liveness_score: Optional[float] = None
+    liveness_challenge: Optional[str] = None
     evidence_summary: Optional[str] = None
     face_crop_url: Optional[str] = None
     reviewed_by: Optional[str] = None

@@ -42,6 +42,17 @@ class Settings(BaseSettings):
     ENABLE_SUPER_RESOLUTION: bool = False
     ENABLE_GFPGAN: bool = False
 
+    # 1:1 Biometric Verification & Liveness (FPR < 0.5%)
+    VERIFICATION_1TO1_THRESHOLD: float = 0.45
+    TARGET_FPR: float = 0.005
+    LIVENESS_MIN_SCORE: float = 0.55
+    MIN_VERIFICATION_FRAMES: int = 3
+    MAX_VERIFICATION_FRAMES: int = 12
+    MIN_FACE_SIZE_1TO1: int = 64
+    MIN_FACE_QUALITY_1TO1: float = 0.42
+    ENFORCE_SINGLE_FACE_1TO1: bool = True
+    CHALLENGE_TTL_SECONDS: int = 120
+
     SEED_ADMIN_EMAIL: str = "admin@attendai.edu"
     SEED_ADMIN_PASSWORD: str = "Admin@12345"
     SEED_TEACHER_EMAIL: str = "teacher@attendai.edu"

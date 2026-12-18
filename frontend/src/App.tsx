@@ -8,6 +8,7 @@ import { DashboardPage } from '@/pages/DashboardPage'
 import { StudentsPage } from '@/pages/StudentsPage'
 import { SeatingPage } from '@/pages/SeatingPage'
 import { CapturePage } from '@/pages/CapturePage'
+import { VerifyCheckInPage } from '@/pages/VerifyCheckInPage'
 import { AttendanceResultsPage } from '@/pages/AttendanceResultsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 
@@ -33,6 +34,7 @@ export function App() {
                 <Route path="/students" element={<StudentsPage />} />
                 <Route path="/seating" element={<SeatingPage />} />
                 <Route path="/capture" element={<CapturePage />} />
+                <Route path="/verify" element={<VerifyCheckInPage />} />
                 <Route
                   path="/attendance/:sessionId"
                   element={<AttendanceResultsPage />}

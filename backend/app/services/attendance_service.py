@@ -87,6 +87,9 @@ def get_session_detail(db: Session, session_id: str) -> AttendanceSessionDetailO
             seat_observed=rec.seat_observed,
             seat_consistent=rec.seat_consistent,
             duplicate_warning=rec.duplicate_warning,
+            liveness_passed=rec.liveness_passed,
+            liveness_score=rec.liveness_score,
+            liveness_challenge=rec.liveness_challenge,
             evidence_summary=rec.evidence_summary,
             face_crop_url=(
                 f"/api/v1/attendance/media/{rec.face_crop_path}"

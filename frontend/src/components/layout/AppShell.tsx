@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils'
 
 const navItems = [
   { to: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true },
-  { to: '/capture', label: 'Start Attendance', shortLabel: 'Capture', icon: Video },
+  { to: '/verify', label: '1:1 Check-In', shortLabel: '1:1 Scan', icon: ScanFace },
+  { to: '/capture', label: 'Classroom Video', shortLabel: 'Capture', icon: Video },
   { to: '/students', label: 'Students', shortLabel: 'Students', icon: Users },
   { to: '/seating', label: 'Seating Map', shortLabel: 'Seating', icon: Grid3X3 },
   { to: '/history', label: 'History & Reports', shortLabel: 'History', icon: History },
@@ -27,6 +28,7 @@ const navItems = [
 
 function getPageTitle(pathname: string): string {
   if (pathname === '/') return 'Overview'
+  if (pathname.startsWith('/verify')) return '1:1 Mobile Biometric Check-In'
   if (pathname.startsWith('/capture')) return 'Classroom Capture'
   if (pathname.startsWith('/students')) return 'Student Directory'
   if (pathname.startsWith('/seating')) return 'Seating & Calibration'
@@ -214,6 +216,14 @@ export function AppShell() {
             >
               <History className="h-3.5 w-3.5" />
               Reports
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate('/verify')}
+            >
+              <ScanFace className="h-3.5 w-3.5" />
+              1:1 Check-In
             </Button>
             <Button
               size="sm"

@@ -11,6 +11,7 @@ from app.api.v1 import (
     reports,
     seating,
     students,
+    verify,
 )
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -80,6 +81,7 @@ app.include_router(seating.router, prefix="/api/v1")
 app.include_router(capture.router, prefix="/api/v1")
 app.include_router(attendance.router, prefix="/api/v1")
 app.include_router(reports.router, prefix="/api/v1")
+app.include_router(verify.router, prefix="/api/v1")
 
 
 @app.get("/health")

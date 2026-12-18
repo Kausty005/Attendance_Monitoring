@@ -51,6 +51,9 @@ class AttendanceRecord(Base):
     duplicate_warning: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )
+    liveness_passed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    liveness_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    liveness_challenge: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     evidence_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     face_crop_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 

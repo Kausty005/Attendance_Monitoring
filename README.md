@@ -1,14 +1,16 @@
 # AttendAI — Intelligent Classroom Attendance Platform
 
-AttendAI is a production-style AI classroom attendance platform built to identify up to ~100 students from a single 5–10 second mobile video capture, combining multi-frame computer vision, encrypted ArcFace biometrics, FAISS similarity search, ByteTrack tracking, and seating-aware verification.
+AttendAI is a production-style AI biometric attendance platform supporting **1:1 mobile camera biometric verification with liveness detection (FPR < 0.5%)** as well as multi-student classroom video attendance, combining SCRFD face detection, encrypted ArcFace embeddings, hybrid passive + active liveness detection, and audit logging.
 
 ---
 ## Architecture
 
-- **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS + Framer Motion + Recharts + TanStack Query + React Router.
-- **Backend (`backend/`)**: FastAPI + SQLAlchemy 2.0 + PostgreSQL + Alembic + Redis + Celery.
-- **Computer Vision Pipeline (`backend/app/vision/`)**:
-  1. `video_processor.py` — Video validation, timestamping, candidate frame extraction, corrupt frame rejection.
+- **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS + Framer Motion + Recharts + TanStack Query + React Router. Includes `/verify` for smartphone front-camera **1:1 Biometric Check-In** with real-time challenge-response liveness.
+- **Backend (`backend/`)**: FastAPI + SQLAlchemy 2.0 + PostgreSQL/SQLite + Alembic + Redis + Celery.
+- **Computer Vision & Biometric Pipeline (`backend/app/vision/`)**:
+  1. `verifier_1to1.py` — **1:1 Identity Verification Engine**: single-face enforcement, quality/resolution gating, TTA-flipped ArcFace embedding fusion, and strict 1:1 comparison calibrated for `< 0.5%` False Positive Rate (`VERIFICATION_1TO1_THRESHOLD=0.45`).
+  2. `liveness_detector.py` — **Hybrid Passive + Active Liveness & Anti-Spoofing**: temporal frame-diversity check, 2D FFT screen Moire detection, YCrCb/HSV skin chrominance & glare check, rectangular bezel border detection, and active challenge verification (`turn_left`, `turn_right`, `nod`, `blink`).
+  3. `video_processor.py` — Video validation, timestamping, candidate frame extraction, corrupt frame rejection.
   2. `frame_selector.py` — OpenCV Laplacian sharpness, exposure/brightness, and contrast scoring.
   3. `image_enhancer.py` — CLAHE, denoising, gamma correction, mild sharpening, optional Real-ESRGAN / GFPGAN hooks (original and enhanced crops kept strictly separate; GFPGAN is visual-only).
   4. `face_detector.py` — Multi-scale SCRFD face detection + 5-point landmarks + tiled 4K pass for distant back-row faces.
@@ -76,10 +78,11 @@ npm install
 npm run dev
 ```
 
-### 3. Run Backend Tests
+### 3. Run Backend Tests & FPR (< 0.5%) Calibration
 ```bash
 cd backend
 pytest -v
+python scripts/evaluate_fpr.py --dataset lfw --max-pairs 400
 ```
 
 END

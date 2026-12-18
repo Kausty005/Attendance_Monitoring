@@ -111,6 +111,9 @@ export interface AttendanceRecord {
   seat_observed: string | null
   seat_consistent: boolean | null
   duplicate_warning: boolean
+  liveness_passed?: boolean | null
+  liveness_score?: number | null
+  liveness_challenge?: string | null
   evidence_summary: string | null
   face_crop_url: string | null
   reviewed_by: string | null
@@ -171,4 +174,93 @@ export interface DashboardMetrics {
     absent: number
   }>
   classes_overview: Classroom[]
+}
+
+export interface LivenessChallengeResponse {
+  challenge_id: string
+  challenge_type: 'turn_left' | 'turn_right' | 'nod' | 'blink' | 'passive'
+  instruction: string
+  expires_at: string
+  ttl_seconds: number
+}
+
+export interface Verify1To1Response {
+  log_id: string
+  session_id: string | null
+  student_id: string
+  roll_number: string
+  full_name: string
+  decision: 'VERIFIED' | 'REJECTED_MISMATCH' | 'REJECTED_SPOOF' | 'REJECTED_QUALITY'
+  verified: boolean
+  match_score: number
+  max_template_score: number
+  mean_template_score: number
+  threshold_used: number
+  target_fpr: number
+  liveness_passed: boolean
+  liveness_score: number
+  challenge_type: string
+  liveness_details: Record<string, unknown>
+  face_quality_score: number
+  frames_analyzed: number
+  valid_face_frames: number
+  processing_ms: number
+  attendance_marked: boolean
+  rejection_reason: string | null
+}
+
+export interface VerificationLogItem {
+  id: string
+  student_id: string
+  roll_number: string
+  full_name: string
+  class_id: string
+  class_name: string
+  session_id: string | null
+  decision: 'VERIFIED' | 'REJECTED_MISMATCH' | 'REJECTED_SPOOF' | 'REJECTED_QUALITY'
+  verified: boolean
+  match_score: number
+  threshold_used: number
+  liveness_passed: boolean
+  liveness_score: number
+  challenge_type: string
+  face_quality_score: number
+  frames_analyzed: number
+  processing_ms: number
+  rejection_reason: string | null
+  created_at: string
+}
+
+export interface CalibrationReport {
+  dataset: string
+  pairs_evaluated: number
+  genuine_pairs: number
+  impostor_pairs: number
+  detection_rate: number
+  roc_auc: number
+  eer: number
+  target_fpr: number
+  recommended_threshold: number
+  achieved_fpr_at_recommended: number
+  achieved_tpr_at_recommended: number
+  achieved_frr_at_recommended: number
+  configured_threshold: number
+  configured_threshold_fpr: number
+  configured_threshold_tpr: number
+  passes_target_fpr: boolean
+  generated_at: string
+}
+
+export interface BiometricMetricsResponse {
+  total_attempts: number
+  verified_count: number
+  rejected_mismatch_count: number
+  rejected_spoof_count: number
+  rejected_quality_count: number
+  spoof_block_rate: number
+  avg_match_score_verified: number | null
+  avg_liveness_score: number | null
+  configured_threshold: number
+  target_fpr: number
+  calibration_report: CalibrationReport | null
 }
