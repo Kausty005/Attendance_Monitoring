@@ -14,9 +14,15 @@ import {
   ShieldCheck,
   Sparkles,
   FileVideo,
+  ScanFace,
+  ImagePlus,
 } from 'lucide-react'
 import { apiRequest } from '@/lib/api'
-import type { AttendanceSessionSummary, Classroom } from '@/types'
+import type {
+  AttendanceSessionDetail,
+  AttendanceSessionSummary,
+  Classroom,
+} from '@/types'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
@@ -41,6 +47,7 @@ export function CapturePage() {
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<number | null>(null)
 
+  const [captureMode, setCaptureMode] = useState<'photo' | 'video'>('photo')
   const [selectedClassId, setSelectedClassId] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
   const [resolutionLabel, setResolutionLabel] = useState<string | null>(null)
@@ -50,6 +57,7 @@ export function CapturePage() {
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [photoResult, setPhotoResult] = useState<AttendanceSessionDetail | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const classesQuery = useQuery({
@@ -282,6 +290,59 @@ export function CapturePage() {
     }
   }
 
+  const submitClassroomPhotos = async (blobs: Blob[]) => {
+    if (!selectedClassId || blobs.length === 0) return
+    setErrorMsg(null)
+    setPhotoResult(null)
+    setUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('class_id', selectedClassId)
+      blobs.forEach((b, idx) => {
+        const name = b instanceof File ? b.name : `classroom_${idx}.jpg`
+        formData.append('photos', b, name)
+      })
+      const detail = await apiRequest<AttendanceSessionDetail>('/capture/photo', {
+        method: 'POST',
+        body: formData,
+        isFormData: true,
+      })
+      setPhotoResult(detail)
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to analyze classroom photo.'
+      )
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handleSnapClassroomPhoto = async () => {
+    const videoEl = videoRef.current
+    if (!videoEl) return
+    const vw = videoEl.videoWidth || 1280
+    const vh = videoEl.videoHeight || 720
+    const canvas = document.createElement('canvas')
+    canvas.width = vw
+    canvas.height = vh
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(videoEl, 0, 0, vw, vh)
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92)
+    )
+    if (blob) {
+      await submitClassroomPhotos([blob])
+    }
+  }
+
+  const handlePhotoFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+    await submitClassroomPhotos(Array.from(files))
+    e.target.value = ''
+  }
+
   const classes = classesQuery.data || []
   const selectedClass = classes.find((c) => c.id === selectedClassId)
   const processing = statusQuery.data
@@ -296,17 +357,41 @@ export function CapturePage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#141413]">
-            Classroom Video Capture
+            Classroom Attendance Capture
           </h1>
           <p className="mt-1 text-sm text-[#5C5852]">
-            Record a 5–10 second landscape pan of the classroom for multi-frame
-            AI recognition.
+            {captureMode === 'photo'
+              ? 'Snap or upload a classroom photo to mark visible faces PRESENT immediately; remaining students can mark attendance individually via 1:1 scan.'
+              : 'Record a 5–10 second landscape pan of the classroom for multi-frame AI recognition.'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border border-[#E6DDD1] bg-[#FAF7F2] p-1">
+            <Button
+              size="sm"
+              variant={captureMode === 'photo' ? 'primary' : 'ghost'}
+              onClick={() => setCaptureMode('photo')}
+              disabled={recording || uploading}
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Class Photo
+            </Button>
+            <Button
+              size="sm"
+              variant={captureMode === 'video' ? 'primary' : 'ghost'}
+              onClick={() => setCaptureMode('video')}
+              disabled={recording || uploading}
+            >
+              <Video className="h-3.5 w-3.5" />
+              5–10s Video
+            </Button>
+          </div>
           <Select
             value={selectedClassId}
-            onChange={(e) => setSelectedClassId(e.target.value)}
+            onChange={(e) => {
+              setSelectedClassId(e.target.value)
+              setPhotoResult(null)
+            }}
             className="w-64"
             disabled={recording || Boolean(sessionId)}
           >
@@ -436,16 +521,31 @@ export function CapturePage() {
                           <Camera className="h-4 w-4" />
                           Enable Camera
                         </Button>
-                        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#DED4C6] bg-white px-4 text-sm font-medium text-[#141413] hover:bg-[#F5EFE6]">
-                          <FileVideo className="h-4 w-4" />
-                          Upload Video File
-                          <input
-                            type="file"
-                            accept="video/mp4,video/webm,video/quicktime"
-                            onChange={handleFileSelect}
-                            className="hidden"
-                          />
-                        </label>
+                        {captureMode === 'photo' ? (
+                          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#DED4C6] bg-white px-4 text-sm font-medium text-[#141413] hover:bg-[#F5EFE6]">
+                            <ImagePlus className="h-4 w-4" />
+                            Upload Classroom Photo(s)
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              onChange={handlePhotoFileSelect}
+                              disabled={!selectedClassId || uploading}
+                              className="hidden"
+                            />
+                          </label>
+                        ) : (
+                          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#DED4C6] bg-white px-4 text-sm font-medium text-[#141413] hover:bg-[#F5EFE6]">
+                            <FileVideo className="h-4 w-4" />
+                            Upload Video File
+                            <input
+                              type="file"
+                              accept="video/mp4,video/webm,video/quicktime"
+                              onChange={handleFileSelect}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
                       </div>
                     </div>
                   )}
@@ -466,8 +566,32 @@ export function CapturePage() {
             {/* Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               {cameraActive && !recordedUrl && (
-                <div className="flex items-center gap-3">
-                  {!recording ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  {captureMode === 'photo' ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        disabled={uploading || !selectedClassId}
+                        onClick={handleSnapClassroomPhoto}
+                      >
+                        <Camera className="h-4 w-4" />
+                        {uploading ? 'Analyzing Photo...' : 'Capture Photo & Mark Present'}
+                      </Button>
+                      <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#DED4C6] bg-white px-4 text-sm font-medium text-[#141413] hover:bg-[#F5EFE6]">
+                        <ImagePlus className="h-4 w-4" />
+                        Upload Photo(s)
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handlePhotoFileSelect}
+                          disabled={!selectedClassId || uploading}
+                          className="hidden"
+                        />
+                      </label>
+                    </>
+                  ) : !recording ? (
                     <Button
                       variant="primary"
                       size="lg"
@@ -569,6 +693,92 @@ export function CapturePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Instant Classroom Photo Result */}
+      {photoResult && (
+        <Card className="border-[#BBF7D0]">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-[#15803D]" />
+                Classroom Photo Processed — {photoResult.present_count} Marked PRESENT
+              </CardTitle>
+              <CardDescription>
+                {photoResult.unverified_count} remaining student(s) can mark attendance individually via 1:1 front-camera scan.
+              </CardDescription>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/attendance/${photoResult.id}`)}
+            >
+              Open Full Session Review
+            </Button>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#15803D]">
+                Identified &amp; Marked PRESENT ({photoResult.records.filter((r) => r.status === 'PRESENT').length})
+              </p>
+              {photoResult.records.filter((r) => r.status === 'PRESENT').length === 0 ? (
+                <p className="text-xs text-[#5C5852]">No faces matched in this photo.</p>
+              ) : (
+                photoResult.records
+                  .filter((r) => r.status === 'PRESENT')
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs"
+                    >
+                      <span className="font-semibold text-[#141413]">
+                        {r.roll_number} — {r.full_name}
+                      </span>
+                      <span className="font-mono text-[#15803D]">
+                        {r.match_score != null ? r.match_score.toFixed(2) : 'OK'}
+                      </span>
+                    </div>
+                  ))
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#B45309]">
+                Remaining Students ({photoResult.records.filter((r) => r.status !== 'PRESENT').length})
+              </p>
+              {photoResult.records.filter((r) => r.status !== 'PRESENT').length === 0 ? (
+                <p className="text-xs text-[#15803D]">All students are marked PRESENT.</p>
+              ) : (
+                photoResult.records
+                  .filter((r) => r.status !== 'PRESENT')
+                  .map((r) => {
+                    const params = new URLSearchParams({
+                      classId: photoResult.class_id,
+                      studentId: r.student_id,
+                      sessionId: photoResult.id,
+                    })
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between rounded-lg border border-[#E6DDD1] bg-[#FAF7F2] px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-[#141413]">
+                          {r.roll_number} — {r.full_name}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => navigate(`/verify?${params.toString()}`)}
+                        >
+                          <ScanFace className="h-3.5 w-3.5" />
+                          1:1 Scan
+                        </Button>
+                      </div>
+                    )
+                  })
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </motion.div>
   )
 }

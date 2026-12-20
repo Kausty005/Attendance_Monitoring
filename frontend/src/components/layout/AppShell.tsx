@@ -18,12 +18,12 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
 const navItems = [
-  { to: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true },
-  { to: '/verify', label: '1:1 Check-In', shortLabel: '1:1 Scan', icon: ScanFace },
-  { to: '/capture', label: 'Classroom Video', shortLabel: 'Capture', icon: Video },
-  { to: '/students', label: 'Students', shortLabel: 'Students', icon: Users },
-  { to: '/seating', label: 'Seating Map', shortLabel: 'Seating', icon: Grid3X3 },
-  { to: '/history', label: 'History & Reports', shortLabel: 'History', icon: History },
+  { to: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, end: true, studentAllowed: true },
+  { to: '/verify', label: '1:1 Check-In', shortLabel: '1:1 Scan', icon: ScanFace, studentAllowed: true },
+  { to: '/capture', label: 'Classroom Capture', shortLabel: 'Capture', icon: Video, studentAllowed: false },
+  { to: '/students', label: 'Students', shortLabel: 'Students', icon: Users, studentAllowed: false },
+  { to: '/seating', label: 'Seating Map', shortLabel: 'Seating', icon: Grid3X3, studentAllowed: false },
+  { to: '/history', label: 'History & Reports', shortLabel: 'History', icon: History, studentAllowed: false },
 ]
 
 function getPageTitle(pathname: string): string {
@@ -42,6 +42,10 @@ export function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const isStudent = user?.role === 'student'
+  const visibleNavItems = isStudent
+    ? navItems.filter((item) => item.studentAllowed)
+    : navItems
 
   const handleLogout = () => {
     logout()
@@ -77,16 +81,16 @@ export function AppShell() {
           className="w-full justify-start"
           onClick={() => {
             setMobileOpen(false)
-            navigate('/capture')
+            navigate(isStudent ? '/verify' : '/capture')
           }}
         >
-          <Video className="h-4 w-4" />
-          Start Attendance
+          {isStudent ? <ScanFace className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+          {isStudent ? 'Mark My Attendance' : 'Start Attendance'}
         </Button>
 
         {/* Nav Links */}
         <nav aria-label="Primary navigation" className="space-y-1">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             return (
               <NavLink
@@ -199,40 +203,46 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            {!isStudent && (
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="hidden sm:inline-flex"
+                  onClick={() => navigate('/students')}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Students
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="hidden sm:inline-flex"
+                  onClick={() => navigate('/history')}
+                >
+                  <History className="h-3.5 w-3.5" />
+                  Reports
+                </Button>
+              </>
+            )}
             <Button
               size="sm"
-              variant="secondary"
-              className="hidden sm:inline-flex"
-              onClick={() => navigate('/students')}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Students
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="hidden sm:inline-flex"
-              onClick={() => navigate('/history')}
-            >
-              <History className="h-3.5 w-3.5" />
-              Reports
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
+              variant={isStudent ? 'primary' : 'secondary'}
               onClick={() => navigate('/verify')}
             >
               <ScanFace className="h-3.5 w-3.5" />
               1:1 Check-In
             </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => navigate('/capture')}
-            >
-              <Video className="h-3.5 w-3.5" />
-              Capture
-            </Button>
+            {!isStudent && (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => navigate('/capture')}
+              >
+                <Video className="h-3.5 w-3.5" />
+                Capture
+              </Button>
+            )}
           </div>
         </header>
 
@@ -245,7 +255,7 @@ export function AppShell() {
           aria-label="Mobile quick navigation"
           className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-[#E6DDD1] bg-white/95 py-1.5 backdrop-blur-xs sm:hidden"
         >
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             return (
               <NavLink

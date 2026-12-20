@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -13,6 +14,7 @@ import {
   GraduationCap,
   AlertTriangle,
   Grid3X3,
+  ScanFace,
 } from 'lucide-react'
 import {
   ResponsiveContainer,
@@ -24,9 +26,12 @@ import {
   Tooltip,
 } from 'recharts'
 import { apiRequest } from '@/lib/api'
+import { useAuth } from '@/context/AuthContext'
 import { formatDateTime, formatPercent } from '@/lib/utils'
-import type { DashboardMetrics } from '@/types'
+import type { ClassAttendanceSummary, DashboardMetrics } from '@/types'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { Progress } from '@/components/ui/progress'
 import {
   Card,
   CardContent,
@@ -39,10 +44,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function DashboardPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const isStudent = user?.role === 'student'
+  const [selectedClassId, setSelectedClassId] = useState('')
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dashboard-metrics'],
     queryFn: () => apiRequest<DashboardMetrics>('/reports/dashboard'),
+  })
+
+  const effectiveClassId = selectedClassId || data?.classes_overview?.[0]?.id || ''
+
+  const classSummaryQuery = useQuery({
+    queryKey: ['class-summary', effectiveClassId],
+    enabled: Boolean(effectiveClassId),
+    queryFn: () =>
+      apiRequest<ClassAttendanceSummary>(
+        `/reports/class-summary?class_id=${encodeURIComponent(effectiveClassId)}`
+      ),
   })
 
   if (isLoading) {
@@ -143,21 +162,23 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/seating')}
-          >
-            <Grid3X3 className="h-4 w-4" />
-            Seating Map
-          </Button>
+          {!isStudent && (
+            <Button
+              variant="secondary"
+              onClick={() => navigate('/seating')}
+            >
+              <Grid3X3 className="h-4 w-4" />
+              Seating Map
+            </Button>
+          )}
           <Button
             variant="primary"
             size="lg"
-            onClick={() => navigate('/capture')}
+            onClick={() => navigate(isStudent ? '/verify' : '/capture')}
             className="shrink-0"
           >
-            <Video className="h-4 w-4" />
-            Start Attendance
+            {isStudent ? <ScanFace className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+            {isStudent ? 'Mark My Attendance' : 'Start Attendance'}
           </Button>
         </div>
       </div>
@@ -310,6 +331,138 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Class & Student Attendance Breakdown */}
+      {data.classes_overview.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Class &amp; Student Attendance</CardTitle>
+              <CardDescription>
+                Total class attendance rate and per-student verification status
+              </CardDescription>
+            </div>
+            <div className="w-full sm:w-64">
+              <Select
+                value={effectiveClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+              >
+                {data.classes_overview.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.name} ({cls.academic_year})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {classSummaryQuery.data ? (
+              <>
+                <div className="rounded-xl border border-[#E6DDD1] bg-[#FAF7F2] p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-[#141413]">
+                        {classSummaryQuery.data.class_name} Total Attendance
+                      </p>
+                      <p className="text-xs text-[#5C5852]">
+                        {classSummaryQuery.data.total_sessions} session(s) &middot;{' '}
+                        {classSummaryQuery.data.total_students} active student(s) &middot;{' '}
+                        Today: {classSummaryQuery.data.present_today} present,{' '}
+                        {classSummaryQuery.data.unverified_today} remaining
+                      </p>
+                    </div>
+                    <Badge variant="success">
+                      {formatPercent(classSummaryQuery.data.overall_attendance_percentage)}
+                    </Badge>
+                  </div>
+                  <Progress value={classSummaryQuery.data.overall_attendance_percentage} />
+                </div>
+
+                {classSummaryQuery.data.students.length === 0 ? (
+                  <p className="text-sm text-[#5C5852]">
+                    No active students enrolled in this class yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[#E6DDD1] text-xs font-semibold uppercase tracking-wider text-[#5C5852]">
+                          <th className="py-2.5 pr-4">Roll No</th>
+                          <th className="py-2.5 pr-4">Student</th>
+                          <th className="py-2.5 pr-4">Sessions</th>
+                          <th className="py-2.5 pr-4">Attendance %</th>
+                          <th className="py-2.5 pr-4">Latest Status</th>
+                          <th className="py-2.5 text-right">Individual 1:1</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EFE7DC]">
+                        {classSummaryQuery.data.students.map((st) => {
+                          const latestSessionId = classSummaryQuery.data.latest_session?.id
+                          const verifyParams = new URLSearchParams({
+                            classId: classSummaryQuery.data.class_id,
+                            studentId: st.student_id,
+                          })
+                          if (latestSessionId) {
+                            verifyParams.set('sessionId', latestSessionId)
+                          }
+                          return (
+                            <tr key={st.student_id} className="hover:bg-[#FAF7F2]">
+                              <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-[#141413]">
+                                {st.roll_number}
+                              </td>
+                              <td className="py-2.5 pr-4 font-medium text-[#141413]">
+                                {st.full_name}
+                                <span className="ml-2 text-xs text-[#5C5852]">
+                                  ({st.embedding_count} emb)
+                                </span>
+                              </td>
+                              <td className="py-2.5 pr-4 font-mono text-xs text-[#5C5852]">
+                                {st.sessions_present} / {st.sessions_total}
+                              </td>
+                              <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-[#141413]">
+                                {formatPercent(st.attendance_percentage)}
+                              </td>
+                              <td className="py-2.5 pr-4">
+                                <Badge
+                                  variant={
+                                    st.latest_status === 'PRESENT'
+                                      ? 'success'
+                                      : st.latest_status === 'ABSENT'
+                                      ? 'danger'
+                                      : st.latest_status === 'UNVERIFIED'
+                                      ? 'warning'
+                                      : 'default'
+                                  }
+                                >
+                                  {st.latest_status ?? 'NO SESSION'}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 text-right">
+                                {(st.latest_status === 'UNVERIFIED' || !st.latest_status) && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => navigate(`/verify?${verifyParams.toString()}`)}
+                                  >
+                                    <ScanFace className="h-3.5 w-3.5" />
+                                    Verify 1:1
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            ) : (
+              <Skeleton className="h-32 w-full" />
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent Sessions */}
       <Card>

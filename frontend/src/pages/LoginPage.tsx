@@ -22,7 +22,8 @@ export function LoginPage() {
     setLoading(true)
     try {
       await login(email.trim(), password)
-      navigate('/', { replace: true })
+      const dest = email.trim().toLowerCase() === 'student@attendai.edu' ? '/verify' : '/'
+      navigate(dest, { replace: true })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail)
@@ -58,7 +59,7 @@ export function LoginPage() {
           <CardHeader className="border-b border-[#F3ECE3] pb-4">
             <CardTitle>Sign in to your account</CardTitle>
             <CardDescription>
-              Authorized faculty and academic administrators only.
+              Faculty, administrators, and student 1:1 self check-in.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-5">
@@ -124,6 +125,42 @@ export function LoginPage() {
                 {loading ? 'Signing in...' : 'Sign In'}
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </Button>
+
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setEmail('teacher@attendai.edu')
+                    setPassword('Teacher@12345')
+                  }}
+                >
+                  Teacher Demo
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setEmail('student@attendai.edu')
+                    setPassword('Student@12345')
+                  }}
+                >
+                  Student Demo
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setEmail('admin@attendai.edu')
+                    setPassword('Admin@12345')
+                  }}
+                >
+                  Admin Demo
+                </Button>
+              </div>
             </form>
 
             <div className="mt-5 rounded-lg border border-[#E6DDD1] bg-[#FAF7F2] p-3.5 text-xs text-[#5C5852]">

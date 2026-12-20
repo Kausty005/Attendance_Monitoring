@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import {
@@ -44,13 +44,21 @@ const FRAME_INTERVAL_MS = 420
 
 export function VerifyCheckInPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
-  const [selectedClassId, setSelectedClassId] = useState('')
-  const [selectedStudentId, setSelectedStudentId] = useState('')
+  const [selectedClassId, setSelectedClassId] = useState(
+    () => searchParams.get('classId') || ''
+  )
+  const [selectedStudentId, setSelectedStudentId] = useState(
+    () => searchParams.get('studentId') || ''
+  )
+  const [linkedSessionId, setLinkedSessionId] = useState(
+    () => searchParams.get('sessionId') || ''
+  )
   const [rollNumberInput, setRollNumberInput] = useState('')
 
   const [cameraActive, setCameraActive] = useState(false)
@@ -227,6 +235,9 @@ export function VerifyCheckInPage() {
         formData.append('student_id', effectiveStudentId)
       }
       formData.append('challenge_id', chal.challenge_id)
+      if (linkedSessionId) {
+        formData.append('session_id', linkedSessionId)
+      }
       formData.append('mirrored', 'true')
       capturedBlobs.forEach((b, idx) => {
         formData.append('frames', b, `selfie_${idx}.jpg`)
@@ -283,6 +294,9 @@ export function VerifyCheckInPage() {
         formData.append('student_id', effectiveStudentId)
       }
       formData.append('challenge_id', chal.challenge_id)
+      if (linkedSessionId) {
+        formData.append('session_id', linkedSessionId)
+      }
       formData.append('mirrored', 'false')
 
       if (files.length === 1 && files[0].type.startsWith('video/')) {
@@ -413,6 +427,18 @@ export function VerifyCheckInPage() {
             </div>
 
             {/* Liveness Challenge Mode + Prompt Banner */}
+            {linkedSessionId && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#FED7AA] bg-[#FFF4EC] px-3 py-2 text-xs font-medium text-[#9A3412]">
+                <span>Linking 1:1 check-in to active classroom session</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setLinkedSessionId('')}
+                >
+                  Auto
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6DDD1] bg-[#FAF7F2] px-3 py-2">
               <div className="flex items-center gap-2 text-xs font-medium text-[#5C5852]">
                 <Sparkles className="h-4 w-4 text-[#EA580C]" />

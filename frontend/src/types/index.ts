@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'teacher'
+export type UserRole = 'admin' | 'teacher' | 'student'
 
 export interface User {
   id: string
@@ -174,6 +174,34 @@ export interface DashboardMetrics {
     absent: number
   }>
   classes_overview: Classroom[]
+}
+
+export interface StudentAttendanceStat {
+  student_id: string
+  roll_number: string
+  full_name: string
+  embedding_count: number
+  sessions_total: number
+  sessions_present: number
+  sessions_unverified: number
+  sessions_absent: number
+  attendance_percentage: number
+  latest_status: AttendanceStatus | null
+  latest_verification_method: string | null
+}
+
+export interface ClassAttendanceSummary {
+  class_id: string
+  class_name: string
+  academic_year: string
+  total_students: number
+  total_sessions: number
+  overall_attendance_percentage: number
+  present_today: number
+  unverified_today: number
+  absent_today: number
+  latest_session: AttendanceSessionSummary | null
+  students: StudentAttendanceStat[]
 }
 
 export interface LivenessChallengeResponse {
