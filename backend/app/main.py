@@ -29,23 +29,26 @@ logger = get_logger(__name__)
 def _seed_initial_users() -> None:
     db = SessionLocal()
     try:
-        if db.query(User).count() > 0:
-            return
-        admin = User(
-            name="System Administrator",
-            email=settings.SEED_ADMIN_EMAIL.lower(),
-            password_hash=hash_password(settings.SEED_ADMIN_PASSWORD),
-            role="admin",
-        )
-        teacher = User(
-            name="Faculty Instructor",
-            email=settings.SEED_TEACHER_EMAIL.lower(),
-            password_hash=hash_password(settings.SEED_TEACHER_PASSWORD),
-            role="teacher",
-        )
-        db.add_all([admin, teacher])
-        db.commit()
-        logger.info("Seeded initial admin & teacher accounts.")
+        defaults = [
+            ("System Administrator", settings.SEED_ADMIN_EMAIL.lower(), settings.SEED_ADMIN_PASSWORD, "admin"),
+            ("Faculty Instructor", settings.SEED_TEACHER_EMAIL.lower(), settings.SEED_TEACHER_PASSWORD, "teacher"),
+            ("Student Self Check-In", settings.SEED_STUDENT_EMAIL.lower(), settings.SEED_STUDENT_PASSWORD, "student"),
+        ]
+        added = []
+        for name, email, pwd, role in defaults:
+            if not db.query(User).filter(User.email == email).first():
+                added.append(
+                    User(
+                        name=name,
+                        email=email,
+                        password_hash=hash_password(pwd),
+                        role=role,
+                    )
+                )
+        if added:
+            db.add_all(added)
+            db.commit()
+            logger.info("Seeded %d default account(s).", len(added))
     finally:
         db.close()
 

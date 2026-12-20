@@ -20,3 +20,12 @@ frontend/.vite/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Android Studio / Gradle
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+android/*.iml
+android/app/*.iml

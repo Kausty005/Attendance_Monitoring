@@ -8,6 +8,7 @@ from app.database.session import get_db
 from app.models import User
 from app.schemas.attendance import (
     AttendanceSessionSummaryOut,
+    ClassAttendanceSummaryOut,
     DashboardMetricsOut,
 )
 from app.services import reporting_service
@@ -21,6 +22,15 @@ def get_dashboard(
     _: User = Depends(get_current_user),
 ) -> DashboardMetricsOut:
     return reporting_service.get_dashboard_metrics(db)
+
+
+@router.get("/class-summary", response_model=ClassAttendanceSummaryOut)
+def get_class_summary(
+    class_id: Optional[str] = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> ClassAttendanceSummaryOut:
+    return reporting_service.get_class_attendance_summary(db, class_id=class_id)
 
 
 @router.get("/sessions", response_model=List[AttendanceSessionSummaryOut])

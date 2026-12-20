@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     SEED_ADMIN_PASSWORD: str = "Admin@12345"
     SEED_TEACHER_EMAIL: str = "teacher@attendai.edu"
     SEED_TEACHER_PASSWORD: str = "Teacher@12345"
+    SEED_STUDENT_EMAIL: str = "student@attendai.edu"
+    SEED_STUDENT_PASSWORD: str = "Student@12345"
 
     CORS_ORIGINS: List[str] = Field(
         default_factory=lambda: [

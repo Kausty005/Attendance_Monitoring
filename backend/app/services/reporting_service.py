@@ -6,17 +6,21 @@ from typing import Dict, List, Optional
 from openpyxl import Workbook
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import NotFoundError
 from app.models import (
     AttendanceRecord,
     AttendanceSession,
     Classroom,
+    FaceEmbedding,
     Student,
     User,
 )
 from app.schemas.attendance import (
     AttendanceSessionSummaryOut,
     AttendanceTrendPoint,
+    ClassAttendanceSummaryOut,
     DashboardMetricsOut,
+    StudentAttendanceStatOut,
 )
 from app.services.attendance_service import build_session_summary
 from app.services.classroom_service import list_classes
@@ -226,3 +230,109 @@ def export_attendance_report(
             ]
         )
     return out.getvalue().encode("utf-8"), "text/csv", "attendai-report.csv"
+
+
+def get_class_attendance_summary(
+    db: Session, class_id: Optional[str] = None
+) -> ClassAttendanceSummaryOut:
+    classroom: Optional[Classroom] = None
+    if class_id:
+        classroom = db.get(Classroom, class_id)
+    else:
+        classroom = db.query(Classroom).order_by(Classroom.created_at.asc()).first()
+
+    if not classroom:
+        raise NotFoundError("Classroom")
+
+    students = (
+        db.query(Student)
+        .filter(Student.class_id == classroom.id, Student.status == "active")
+        .order_by(Student.roll_number.asc())
+        .all()
+    )
+    sessions = (
+        db.query(AttendanceSession)
+        .filter(AttendanceSession.class_id == classroom.id)
+        .order_by(AttendanceSession.capture_timestamp.desc())
+        .all()
+    )
+    session_ids = [s.id for s in sessions]
+    latest_session = build_session_summary(db, sessions[0]) if sessions else None
+
+    today_start = datetime.now(timezone.utc).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    today_session_ids = {
+        s.id for s in sessions if s.capture_timestamp.replace(tzinfo=timezone.utc) >= today_start
+    }
+
+    records_by_student: Dict[str, List[AttendanceRecord]] = {}
+    all_records: List[AttendanceRecord] = []
+    if session_ids:
+        all_records = (
+            db.query(AttendanceRecord)
+            .filter(AttendanceRecord.session_id.in_(session_ids))
+            .all()
+        )
+        sess_order = {sid: idx for idx, sid in enumerate(session_ids)}
+        all_records.sort(key=lambda r: sess_order.get(r.session_id, 999999))
+        for r in all_records:
+            records_by_student.setdefault(r.student_id, []).append(r)
+
+    today_records = [r for r in all_records if r.session_id in today_session_ids]
+    present_today = sum(1 for r in today_records if r.status == "PRESENT")
+    unverified_today = sum(1 for r in today_records if r.status == "UNVERIFIED")
+    absent_today = sum(1 for r in today_records if r.status == "ABSENT")
+
+    if all_records:
+        total_present = sum(1 for r in all_records if r.status == "PRESENT")
+        overall_pct = round((total_present / len(all_records)) * 100.0, 1)
+    else:
+        overall_pct = 0.0
+
+    emb_counts: Dict[str, int] = {}
+    if students:
+        sids = [st.id for st in students]
+        for fe in db.query(FaceEmbedding).filter(FaceEmbedding.student_id.in_(sids)).all():
+            emb_counts[fe.student_id] = emb_counts.get(fe.student_id, 0) + 1
+
+    student_stats: List[StudentAttendanceStatOut] = []
+    for st in students:
+        recs = records_by_student.get(st.id, [])
+        tot = len(recs)
+        pres = sum(1 for r in recs if r.status == "PRESENT")
+        unv = sum(1 for r in recs if r.status == "UNVERIFIED")
+        abs_cnt = sum(1 for r in recs if r.status == "ABSENT")
+        pct = round((pres / tot) * 100.0, 1) if tot > 0 else 0.0
+        latest_rec = recs[0] if recs else None
+        student_stats.append(
+            StudentAttendanceStatOut(
+                student_id=st.id,
+                roll_number=st.roll_number,
+                full_name=st.full_name,
+                embedding_count=emb_counts.get(st.id, 0),
+                sessions_total=tot,
+                sessions_present=pres,
+                sessions_unverified=unv,
+                sessions_absent=abs_cnt,
+                attendance_percentage=pct,
+                latest_status=latest_rec.status if latest_rec else None,
+                latest_verification_method=(
+                    latest_rec.verification_method if latest_rec else None
+                ),
+            )
+        )
+
+    return ClassAttendanceSummaryOut(
+        class_id=classroom.id,
+        class_name=classroom.name,
+        academic_year=classroom.academic_year,
+        total_students=len(students),
+        total_sessions=len(sessions),
+        overall_attendance_percentage=overall_pct,
+        present_today=present_today,
+        unverified_today=unverified_today,
+        absent_today=absent_today,
+        latest_session=latest_session,
+        students=student_stats,
+    )

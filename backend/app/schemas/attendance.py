@@ -104,3 +104,31 @@ class DashboardMetricsOut(BaseModel):
     recent_sessions: List[AttendanceSessionSummaryOut]
     attendance_trends: List[AttendanceTrendPoint]
     classes_overview: List[ClassroomOut]
+
+
+class StudentAttendanceStatOut(BaseModel):
+    student_id: str
+    roll_number: str
+    full_name: str
+    embedding_count: int = 0
+    sessions_total: int = 0
+    sessions_present: int = 0
+    sessions_unverified: int = 0
+    sessions_absent: int = 0
+    attendance_percentage: float = 0.0
+    latest_status: Optional[str] = None
+    latest_verification_method: Optional[str] = None
+
+
+class ClassAttendanceSummaryOut(BaseModel):
+    class_id: str
+    class_name: str
+    academic_year: str
+    total_students: int
+    total_sessions: int
+    overall_attendance_percentage: float
+    present_today: int
+    unverified_today: int
+    absent_today: int
+    latest_session: Optional[AttendanceSessionSummaryOut] = None
+    students: List[StudentAttendanceStatOut] = Field(default_factory=list)
